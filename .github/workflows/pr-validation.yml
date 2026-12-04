@@ -117,6 +117,17 @@ jobs:
         working-directory: src/web
         run: npx playwright test
 
+      - name: Start production-shaped web and API stack
+        run: docker compose -f ops/testing/channel-e2e.compose.yaml up --build --detach --wait --wait-timeout 180
+
+      - name: Run deployed channel creation E2E
+        working-directory: src/web
+        run: npx playwright test --config playwright.container.config.ts
+
+      - name: Stop production-shaped E2E stack
+        if: always()
+        run: docker compose -f ops/testing/channel-e2e.compose.yaml down --volumes --remove-orphans
+
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4

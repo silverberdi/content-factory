@@ -29,6 +29,10 @@ import { PageToolbarComponent } from '../../shared/layout/page-toolbar.component
         </div>
       </app-page-header>
 
+      <div *ngIf="saveSuccessMessage()" role="status" class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium">
+        {{ saveSuccessMessage() }}
+      </div>
+
       <!-- Canonical Page Toolbar -->
       <app-page-toolbar>
         <div start class="flex items-center gap-2 flex-wrap flex-1">
@@ -104,6 +108,8 @@ import { PageToolbarComponent } from '../../shared/layout/page-toolbar.component
       <app-channel-drawer 
         [visible]="isDrawerVisible" 
         [channel]="selectedChannel"
+        [isSaving]="isSavingChannel()"
+        [apiErrorMessage]="saveErrorMessage()"
         (onClose)="isDrawerVisible = false"
         (onSaved)="handleChannelSaved($event)">
       </app-channel-drawer>
@@ -119,6 +125,9 @@ export class ChannelsComponent implements OnInit {
 
   isDrawerVisible: boolean = false;
   selectedChannel: ChannelDto | null = null;
+  readonly isSavingChannel = signal(false);
+  readonly saveErrorMessage = signal<string | null>(null);
+  readonly saveSuccessMessage = signal<string | null>(null);
 
   ngOnInit(): void {
     this.loadChannels();
@@ -141,12 +150,19 @@ export class ChannelsComponent implements OnInit {
 
   openCreateChannel(): void {
     this.selectedChannel = null;
+    this.resetSaveFeedback();
     this.isDrawerVisible = true;
   }
 
   openEditChannel(channel: ChannelDto): void {
     this.selectedChannel = channel;
+    this.resetSaveFeedback();
     this.isDrawerVisible = true;
+  }
+
+  private resetSaveFeedback(): void {
+    this.saveErrorMessage.set(null);
+    this.saveSuccessMessage.set(null);
   }
 
   deleteChannel(channel: ChannelDto): void {
@@ -156,6 +172,28 @@ export class ChannelsComponent implements OnInit {
   }
 
   handleChannelSaved(channel: ChannelDto): void {
+    this.isSavingChannel.set(true);
+    this.saveErrorMessage.set(null);
+    this.saveSuccessMessage.set(null);
+
+    const completeSave = (savedChannel: ChannelDto) => {
+      this.channels.update(current => channel.id === 'new'
+        ? [savedChannel, ...current]
+        : current.map(existing => existing.id === savedChannel.id ? savedChannel : existing));
+      this.isSavingChannel.set(false);
+      this.isDrawerVisible = false;
+      this.saveSuccessMessage.set(channel.id === 'new' ? 'Canal creado correctamente.' : 'Canal actualizado correctamente.');
+      this.loadChannels();
+    };
+
+    const failSave = (err: any) => {
+      this.isSavingChannel.set(false);
+      const apiMessage = err?.error?.error;
+      this.saveErrorMessage.set(typeof apiMessage === 'string' && apiMessage.trim()
+        ? apiMessage
+        : 'No se pudo guardar el canal. Verifica los datos e inténtalo de nuevo.');
+    };
+
     if (channel.id === 'new') {
       this.api.createChannel({
         name: channel.name,
@@ -163,20 +201,14 @@ export class ChannelsComponent implements OnInit {
         language: channel.language,
         niche: channel.niche,
         status: channel.status
-      }).subscribe(() => {
-        this.isDrawerVisible = false;
-        this.loadChannels();
-      });
+      }).subscribe({ next: completeSave, error: failSave });
     } else {
       this.api.updateChannel(channel.id, {
         name: channel.name,
         language: channel.language,
         niche: channel.niche,
         status: channel.status
-      }).subscribe(() => {
-        this.isDrawerVisible = false;
-        this.loadChannels();
-      });
+      }).subscribe({ next: completeSave, error: failSave });
     }
   }
 }
