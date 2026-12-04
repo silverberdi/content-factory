@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/authenticated-fixtures';
 
 const channel = { id: '11111111-1111-1111-1111-111111111111', name: 'IA Simple ES', language: 'es', niche: 'Tecnología', status: 'Active' };
 const analysis = {
