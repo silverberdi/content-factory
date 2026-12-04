@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AuthTokenStore } from './auth-token.store';
 
 export interface UserDto {
   id: string;
@@ -12,49 +12,84 @@ export interface UserDto {
   createdAtUtc: string;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+export interface GoogleAuthConfigurationDto {
+  requiresGoogleSignIn: boolean;
+  googleClientId: string | null;
+}
+
+@Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly tokenStore = inject(AuthTokenStore);
   private readonly baseUrl = environment.apiUrl || 'http://localhost:5000/api';
 
   readonly currentUser = signal<UserDto | null>(null);
-  readonly isLoading = signal<boolean>(true);
+  readonly isLoading = signal(true);
+  readonly authConfig = signal<GoogleAuthConfigurationDto | null>(null);
+  readonly authError = signal<string | null>(null);
 
   constructor() {
     this.loadCurrentUser();
   }
 
-  loadCurrentUser(): void {
-    this.isLoading.set(true);
-    this.http.get<UserDto>(`${this.baseUrl}/identity/me`)
-      .pipe(
-        catchError(err => {
-          console.warn('Backend endpoint unavailable, using local GOD mode profile', err);
-          return of<UserDto>({
-            id: '00000000-0000-0000-0000-000000000001',
-            email: 'silverio.bernal@gmail.com',
-            isOwner: true,
-            isActive: true,
-            roles: ['TECHNICAL', 'EDITORIAL'],
-            createdAtUtc: new Date().toISOString()
-          });
-        })
-      )
-      .subscribe(user => {
+  private loadCurrentUser(): void {
+    this.http.get<UserDto>(`${this.baseUrl}/identity/me`).subscribe({
+      next: user => {
         this.currentUser.set(user);
         this.isLoading.set(false);
-      });
+      },
+      error: () => {
+        this.currentUser.set(null);
+        this.isLoading.set(false);
+        this.loadAuthConfiguration();
+      }
+    });
+  }
+
+  private loadAuthConfiguration(): void {
+    this.http.get<GoogleAuthConfigurationDto>(`${this.baseUrl}/identity/auth-config`).subscribe({
+      next: config => {
+        this.authConfig.set(config);
+        if (config.requiresGoogleSignIn && !config.googleClientId) {
+          this.authError.set('Falta configurar el cliente de Google para iniciar sesión.');
+        }
+      },
+      error: () => this.authError.set('No se pudo cargar la configuración de acceso. Recarga la página para volver a intentar.')
+    });
+  }
+
+  signInWithGoogle(idToken: string): void {
+    this.authError.set(null);
+    this.isLoading.set(true);
+    this.tokenStore.set(idToken);
+    this.http.get<UserDto>(`${this.baseUrl}/identity/me`).subscribe({
+      next: user => {
+        this.currentUser.set(user);
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.tokenStore.clear();
+        this.currentUser.set(null);
+        this.authError.set('No se pudo verificar el acceso. Usa la cuenta Google invitada.');
+        this.isLoading.set(false);
+      }
+    });
+  }
+
+  signOut(): void {
+    this.tokenStore.clear();
+    this.currentUser.set(null);
+    this.authError.set(null);
+    this.isLoading.set(false);
   }
 
   isTechnical(): boolean {
-    const u = this.currentUser();
-    return u ? u.roles.includes('TECHNICAL') || u.isOwner : false;
+    const user = this.currentUser();
+    return user ? user.roles.includes('TECHNICAL') || user.isOwner : false;
   }
 
   isEditorial(): boolean {
-    const u = this.currentUser();
-    return u ? u.roles.includes('EDITORIAL') || u.isOwner : false;
+    const user = this.currentUser();
+    return user ? user.roles.includes('EDITORIAL') || user.isOwner : false;
   }
 }

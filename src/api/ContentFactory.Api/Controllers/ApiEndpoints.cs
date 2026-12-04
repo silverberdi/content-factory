@@ -117,12 +117,24 @@ public class ChannelsController(IChannelService channelService) : ControllerBase
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class IdentityController(IIdentityService identityService) : ControllerBase
+public class IdentityController(IIdentityService identityService, IConfiguration configuration) : ControllerBase
 {
+    [HttpGet("auth-config")]
+    [AllowAnonymous]
+    public ActionResult<GoogleAuthConfigurationDto> GetAuthConfiguration()
+    {
+        var isGoogleAuthEnabled = string.Equals(configuration["AUTH_MODE"] ?? "google", "google", StringComparison.OrdinalIgnoreCase);
+        var clientId = configuration["GOOGLE_OAUTH_CLIENT_ID"];
+        return Ok(new GoogleAuthConfigurationDto(
+            RequiresGoogleSignIn: isGoogleAuthEnabled,
+            GoogleClientId: isGoogleAuthEnabled ? clientId : null));
+    }
+
     [HttpGet("me")]
     public async Task<ActionResult<UserDto>> GetMe(CancellationToken cancellationToken)
     {
-        var email = User.FindFirstValue(ClaimTypes.Email) ?? "silverio.bernal@gmail.com";
+        var email = User.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(email)) return Unauthorized();
         var user = await identityService.GetCurrentUserAsync(email, cancellationToken);
         return Ok(user);
     }

@@ -1,1 +1,10 @@
-<router-outlet></router-outlet>
+<ng-container *ngIf="!auth.isLoading(); else loading">
+  <router-outlet *ngIf="auth.currentUser(); else signIn"></router-outlet>
+</ng-container>
+
+<ng-template #signIn><app-google-sign-in></app-google-sign-in></ng-template>
+<ng-template #loading>
+  <main class="min-h-screen flex items-center justify-center bg-[var(--app-bg)] text-sm text-[var(--app-muted)]" aria-live="polite">
+    Verificando acceso…
+  </main>
+</ng-template>

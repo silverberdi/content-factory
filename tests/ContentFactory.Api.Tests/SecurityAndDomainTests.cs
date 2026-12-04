@@ -126,11 +126,11 @@ public class InvitationAndActivationTests
         Assert.Equal("Pending", inv.Status);
 
         // Attempt activation with mismatched email -> fails
-        var userMismatch = await _identityService.AuthenticateGoogleTokenAsync("uninvited@example.com");
+        var userMismatch = await _identityService.AuthenticateGoogleIdentityAsync("uninvited@example.com");
         Assert.Null(userMismatch);
 
         // Attempt activation with matching exact email -> succeeds
-        var userMatch = await _identityService.AuthenticateGoogleTokenAsync(invitedEmail);
+        var userMatch = await _identityService.AuthenticateGoogleIdentityAsync(invitedEmail);
         Assert.NotNull(userMatch);
         Assert.Equal(invitedEmail, userMatch.Email);
         Assert.Single(userMatch.Roles);
