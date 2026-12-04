@@ -24,6 +24,7 @@ services:
       ASPNETCORE_URLS: "http://+:5000"
       CONTENT_FACTORY_ENV: "production"
       AUTH_MODE: "google"
+      GOOGLE_OAUTH_CLIENT_ID: "${GOOGLE_OAUTH_CLIENT_ID:-}"
       POSTGRES_HOST: "${POSTGRES_HOST:-192.168.0.194}"
       POSTGRES_PORT: "${POSTGRES_PORT:-5432}"
       POSTGRES_DATABASE: "${POSTGRES_DATABASE:-content_factory_prod}"

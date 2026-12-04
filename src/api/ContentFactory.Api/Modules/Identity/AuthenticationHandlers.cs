@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Google.Apis.Auth;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
@@ -48,11 +49,43 @@ public class GoogleAuthOptions : AuthenticationSchemeOptions
     public string? ClientId { get; set; }
 }
 
+public sealed record VerifiedGoogleIdentity(string Email, bool EmailVerified);
+
+public interface IGoogleIdTokenValidator
+{
+    Task<VerifiedGoogleIdentity?> ValidateAsync(string token, CancellationToken cancellationToken = default);
+}
+
+public sealed class GoogleIdTokenValidator(IOptionsMonitor<GoogleAuthOptions> options) : IGoogleIdTokenValidator
+{
+    public async Task<VerifiedGoogleIdentity?> ValidateAsync(string token, CancellationToken cancellationToken = default)
+    {
+        var clientId = options.Get(GoogleAuthOptions.SchemeName).ClientId;
+        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(token)) return null;
+
+        try
+        {
+            var payload = await GoogleJsonWebSignature.ValidateAsync(token, new GoogleJsonWebSignature.ValidationSettings
+            {
+                Audience = [clientId]
+            });
+
+            if (string.IsNullOrWhiteSpace(payload.Email) || !payload.EmailVerified) return null;
+            return new VerifiedGoogleIdentity(payload.Email, payload.EmailVerified);
+        }
+        catch (InvalidJwtException)
+        {
+            return null;
+        }
+    }
+}
+
 public class GoogleAuthenticationHandler(
     IOptionsMonitor<GoogleAuthOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IServiceProvider serviceProvider) : AuthenticationHandler<GoogleAuthOptions>(options, logger, encoder)
+    IServiceProvider serviceProvider,
+    IGoogleIdTokenValidator tokenValidator) : AuthenticationHandler<GoogleAuthOptions>(options, logger, encoder)
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -74,11 +107,17 @@ public class GoogleAuthenticationHandler(
             return AuthenticateResult.Fail("Missing token.");
         }
 
-        // Resolve identity service to validate user or pending invitation
+        // Verify the signed Google token before resolving the invited application identity.
+        var googleIdentity = await tokenValidator.ValidateAsync(token, Context.RequestAborted);
+        if (googleIdentity is null)
+        {
+            return AuthenticateResult.Fail("Google ID token is invalid, expired, unverified, or has the wrong audience.");
+        }
+
         using var scope = serviceProvider.CreateScope();
         var identityService = scope.ServiceProvider.GetRequiredService<IIdentityService>();
 
-        var user = await identityService.AuthenticateGoogleTokenAsync(token);
+        var user = await identityService.AuthenticateGoogleIdentityAsync(googleIdentity.Email);
         if (user == null || !user.IsActive)
         {
             return AuthenticateResult.Fail("User is not authorized or active.");

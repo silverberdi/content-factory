@@ -76,7 +76,7 @@ else
     authBuilder.AddScheme<GoogleAuthOptions, GoogleAuthenticationHandler>(
         GoogleAuthOptions.SchemeName, options =>
         {
-            options.ClientId = builder.Configuration["GOOGLE_CLIENT_ID"];
+            options.ClientId = builder.Configuration["GOOGLE_OAUTH_CLIENT_ID"];
         });
 }
 
@@ -121,6 +121,7 @@ builder.Services.AddHttpClient("evidence-capture")
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IIdentityService, IdentityService>();
+builder.Services.AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>();
 builder.Services.AddScoped<IChannelService, ChannelService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ISourceSyncAdapter, FeedSyncAdapter>();

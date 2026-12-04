@@ -103,6 +103,10 @@ import { ApiService } from '../core/api.service';
             <i class="pi" [ngClass]="themeService.currentTheme() === 'dark' ? 'pi-sun text-amber-400' : 'pi-moon text-slate-600'"></i>
           </button>
 
+          <button *ngIf="authService.authConfig()?.requiresGoogleSignIn" (click)="authService.signOut()"
+                  class="h-8 rounded-lg border border-[var(--app-card-border)] px-2 text-xs text-[var(--app-muted)] hover:text-[var(--app-text)]"
+                  aria-label="Sign out">Salir</button>
+
           <!-- Compact Identity Capsule -->
           <div class="hidden sm:flex items-center gap-2.5 pl-3 border-l border-[var(--app-card-border)]">
             <div class="flex flex-col items-end">

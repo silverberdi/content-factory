@@ -5,13 +5,14 @@ using Microsoft.EntityFrameworkCore;
 namespace ContentFactory.Api.Modules.Identity;
 
 public record UserDto(Guid Id, string Email, bool IsOwner, bool IsActive, List<string> Roles, DateTime CreatedAtUtc);
+public record GoogleAuthConfigurationDto(bool RequiresGoogleSignIn, string? GoogleClientId);
 public record UserInvitationDto(Guid Id, string Email, List<string> Roles, string Status, DateTime ExpiresAtUtc, DateTime CreatedAtUtc);
 public record InviteUserRequest(string Email, List<string> Roles);
 public record UpdateUserRolesRequest(List<string> Roles);
 
 public interface IIdentityService
 {
-    Task<User?> AuthenticateGoogleTokenAsync(string token, CancellationToken cancellationToken = default);
+    Task<User?> AuthenticateGoogleIdentityAsync(string verifiedEmail, CancellationToken cancellationToken = default);
     Task<UserDto> GetCurrentUserAsync(string email, CancellationToken cancellationToken = default);
     Task<List<UserDto>> GetAllUsersAsync(CancellationToken cancellationToken = default);
     Task<List<UserInvitationDto>> GetPendingInvitationsAsync(CancellationToken cancellationToken = default);
@@ -26,11 +27,9 @@ public class IdentityService(AppDbContext dbContext, IAuditService auditService,
 {
     public const string CanonicalOwnerEmail = "silverio.bernal@gmail.com";
 
-    public async Task<User?> AuthenticateGoogleTokenAsync(string token, CancellationToken cancellationToken = default)
+    public async Task<User?> AuthenticateGoogleIdentityAsync(string verifiedEmail, CancellationToken cancellationToken = default)
     {
-        // For production, token decoding/validation happens here.
-        // If token provides verified email:
-        var email = token.Trim().ToLowerInvariant(); // In actual Google OIDC, extract claims.email
+        var email = verifiedEmail.Trim().ToLowerInvariant();
 
         var user = await dbContext.Users
             .Include(u => u.Roles)
