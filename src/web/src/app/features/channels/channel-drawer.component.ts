@@ -66,6 +66,9 @@ import { ChannelDto, CreateChannelRequest, UpdateChannelRequest } from '../../co
         <div *ngIf="errorMessage" class="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-500 text-[11px] font-medium">
           {{ errorMessage }}
         </div>
+        <div *ngIf="apiErrorMessage" role="alert" class="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-[11px] font-medium">
+          {{ apiErrorMessage }}
+        </div>
       </div>
 
       <ng-template #footer>
@@ -85,11 +88,12 @@ import { ChannelDto, CreateChannelRequest, UpdateChannelRequest } from '../../co
 export class ChannelDrawerComponent implements OnChanges {
   @Input() visible: boolean = false;
   @Input() channel: ChannelDto | null = null;
+  @Input() isSaving: boolean = false;
+  @Input() apiErrorMessage: string | null = null;
   @Output() onClose = new EventEmitter<void>();
   @Output() onSaved = new EventEmitter<ChannelDto>();
 
   isEditing: boolean = false;
-  isSaving: boolean = false;
   errorMessage: string | null = null;
 
   form = {
@@ -129,7 +133,6 @@ export class ChannelDrawerComponent implements OnChanges {
       return;
     }
 
-    this.isSaving = true;
     this.errorMessage = null;
 
     if (this.isEditing && this.channel) {
@@ -144,7 +147,6 @@ export class ChannelDrawerComponent implements OnChanges {
         ...updateReq,
         updatedAtUtc: new Date().toISOString()
       });
-      this.isSaving = false;
     } else {
       const createReq: CreateChannelRequest = {
         name: this.form.name,
@@ -163,7 +165,6 @@ export class ChannelDrawerComponent implements OnChanges {
         createdAtUtc: new Date().toISOString(),
         updatedAtUtc: new Date().toISOString()
       });
-      this.isSaving = false;
     }
   }
 }

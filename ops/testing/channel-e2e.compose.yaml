@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: content_factory_e2e
+      POSTGRES_USER: content_factory_app
+      POSTGRES_PASSWORD: e2e-only-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U content_factory_app -d content_factory_e2e"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - e2e
+
+  api:
+    build:
+      context: ../..
+      dockerfile: ops/docker/api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:5000
+      AUTH_MODE: development-bypass
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DATABASE: content_factory_e2e
+      POSTGRES_USER: content_factory_app
+      POSTGRES_PASSWORD: e2e-only-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5000/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    networks:
+      - e2e
+
+  web:
+    build:
+      context: ../..
+      dockerfile: ops/docker/web/Dockerfile
+    ports:
+      - "127.0.0.1:18098:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - e2e
+      - edge
+
+networks:
+  e2e:
+    internal: true
+  edge: {}
